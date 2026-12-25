@@ -10,6 +10,12 @@ MSK time; the API uses UTC. `{…}` — a value substituted from the data.
 
 ## 1. Slots (`GET /api/windows` → `Window.slots[]`)
 
+**Pending design question.** At noon a free 13:00 slot already says “Booking closed” (§3.4).
+Now a teacher closes booking for the 15:00 window with the reason “Room change”. Check for
+a distinct label and the reason on that window, even if it has no bookings. Compare it with
+a cancelled window, a taken slot and a student blocked by §3.5. Can the teacher still find
+the window in the day schedule to reopen it? See [open questions 6–10](../docs/product/PRD.md#7-open-questions).
+
 - `Window.status = cancelled` — the whole `WindowHeader` in the `cancelled` variant, no grid is shown;
   caption “Window cancelled” and the reason from its bookings; no action.
 - `taken = false`, `bookable = true` — variant `free`, caption “Free”, the action is to select

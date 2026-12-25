@@ -15,7 +15,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from tools.ai import context as ai_context  # noqa: E402
-from tools.ai import llm_step  # noqa: E402
+from tools.ai import llm_step, pr_checks  # noqa: E402
 from tools.support.retrieve import Retriever  # noqa: E402
 
 
@@ -38,6 +38,76 @@ def test_check_refs__repository_is_clean():
     proc = run(str(ROOT / "tools" / "check_refs.py"))
     assert proc.returncode == 0, proc.stdout + proc.stderr
     assert "trace errors 0" in proc.stdout
+
+
+def test_check_refs__unknown_sources_in_a_delta(tmp_path, monkeypatch, capsys):
+    from tools import check_refs
+
+    spec = tmp_path / "openspec/changes/pause/specs/windows/spec.md"
+    spec.parent.mkdir(parents=True)
+    spec.write_text(
+        "## ADDED Requirements\n\n### Requirement: Pause\nSee §2.99.\n#### Scenario: Book\nSee D-99.\n"
+    )
+    monkeypatch.setattr(check_refs, "ROOT", tmp_path)
+    assert check_refs.main() == 1
+    errors = capsys.readouterr().out
+    assert "§2.99" in errors and "D-99" in errors
+
+
+WINDOW_DELTA = (
+    ROOT / "openspec/changes/archive/2026-11-30-add-availability-flags/specs/windows/spec.md"
+).read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    ("path", "content", "status"),
+    [
+        ("pause/tasks.md", "- [ ] Write the spec", 1),
+        ("pause/specs/windows/spec.md", "", 1),
+        ("pause/specs/windows/spec.md", "## ADDED Requirements", 1),
+        ("pause/specs/windows/spec.md", "## ADDED Requirements\n\n### Requirement: Pause\n", 1),
+        ("archive/pause/specs/windows/spec.md", "## ADDED Requirements\n<!-- TODO -->", 1),
+        ("pause/specs/windows/spec.md", "## REMOVED Requirements\n- ### Requirement: Slot limit", 0),
+        (
+            "pause/specs/windows/spec.md",
+            "## RENAMED Requirements\n- FROM: ### Requirement: A\n- TO: ### Requirement: B",
+            0,
+        ),
+        ("pause/specs/windows/spec.md", WINDOW_DELTA, 0),
+        ("archive/2026-12-01-pause/specs/windows/spec.md", WINDOW_DELTA, 0),
+    ],
+)
+def test_contract_change_needs_a_spec_delta(path, content, status, tmp_path, monkeypatch):
+    files = f"api/openapi.yaml\nopenspec/changes/{path}\n"
+    monkeypatch.setattr(pr_checks, "git", lambda cmd, *args: files if cmd == "diff" else content)
+    monkeypatch.setattr(pr_checks, "version_at", {"origin/main": "0.2.1", "HEAD": "0.3.0"}.get)
+    monkeypatch.setattr(sys, "argv", ["pr_checks.py", "--out", str(tmp_path / "report.md")])
+    assert pr_checks.main() == status
+
+
+@pytest.mark.parametrize(
+    ("extra", "expected"),
+    [
+        ("", "ready-for-review"),
+        (". Owner decision required.", "needs-owner-decision"),
+        (". No owner decision required.", "ready-for-review"),
+        ("\n\n### Open decisions\nWho can reopen booking?", "needs-owner-decision"),
+        ("\n\n### Open decisions\n_No response_", "ready-for-review"),
+        ("\n\n### Open decisions\nNone", "ready-for-review"),
+        (" requires a reglament change", "needs-reglament-change"),
+    ],
+)
+def test_feature_triage(extra, expected, tmp_path):
+    body = (
+        f"### Reglament basis\n§2.5{extra}\n\n### Acceptance criteria\n"
+        "Given a published window, when a teacher cancels it, then its bookings are cancelled."
+    )
+    issue = tmp_path / "issue.json"
+    result = tmp_path / "result.json"
+    issue.write_text(json.dumps({"title": "[feature] Window availability", "body": body}))
+    proc = run("tools/ai/triage_check.py", str(issue), "--out", str(result))
+    assert proc.returncode == 0, proc.stderr
+    assert set(json.loads(result.read_text())["add_labels"]) == {"enhancement", expected}
 
 
 def test_docs_check__repository_is_clean(tmp_path):
@@ -108,6 +178,19 @@ def test_context__reg_points_include_conditions_until_next_clause_or_section():
     assert "## §2." not in points["1.2"]
 
 
+def test_context__review_includes_current_spec_for_a_delta(monkeypatch):
+    files = "openspec/changes/pause/specs/windows/spec.md\nopenspec/changes/pause/specs/booking/spec.md"
+    monkeypatch.setattr(ai_context, "sh", lambda *args: files if "--name-only" in args else "")
+    review = ai_context.review("base", "head", None)
+    assert "### Requirement: Slot booking availability" in review
+    assert "### Requirement: Self-booking lead time" in review
+    assert "## Spec attendance" not in review
+
+
+def test_context__clause_ranges():
+    assert ai_context.cited_points("§2.4–2.5, §3.3–3.5", "§3.4") == ["2.4", "2.5", "3.3", "3.4", "3.5"]
+
+
 def test_render_review__findings_are_sequential_blocks_not_a_table():
     rendered = llm_step.render_review(
         {
@@ -173,6 +256,23 @@ def test_mcp__ping_and_resource_list():
     listed = server.handle({"jsonrpc": "2.0", "id": 2, "method": "resources/list"})
     uris = {r["uri"] for r in listed["result"]["resources"]}
     assert {"contract://openapi", "reglament://REG-QUEUE-2", "skill://rule-change"} <= uris
+
+
+@pytest.mark.parametrize(
+    ("uri", "path"),
+    [
+        ("product://prd", "docs/product/PRD.md"),
+        ("product://owner-decisions", "docs/product/owner-decisions.md"),
+        ("design://state-map", "design/state-map.md"),
+    ],
+)
+def test_mcp__lists_and_reads_project_documents(uri, path):
+    server = _mcp_server()
+    assert uri in {doc["uri"] for doc in server.resources()}
+    response = server.handle({"jsonrpc": "2.0", "id": 1, "method": "resources/read", "params": {"uri": uri}})
+    doc = response["result"]["contents"][0]
+    assert doc["mimeType"] == "text/markdown"
+    assert doc["text"] == (ROOT / path).read_text(encoding="utf-8")
 
 
 def test_mcp__draft_reglament_and_foreign_protocol_version_are_rejected():

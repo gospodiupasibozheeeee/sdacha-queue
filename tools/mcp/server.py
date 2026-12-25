@@ -2,7 +2,7 @@
 """MCP server of the Sdacha Queue project: one address for questions.
 
 Resources — documents with an id and a version: the reglament in force, OpenSpec specs,
-the OpenAPI contract, AGENTS.md and the project skill.
+the OpenAPI contract, product documents, the state map, AGENTS.md and the project skill.
 Tools — actions: a reglament search (the same BM25 as support uses), the reglament clauses
 quoted in an issue text, and the check_refs trace.
 
@@ -33,6 +33,11 @@ SPECS_DIR = ROOT / "openspec" / "specs"
 CONTRACT = ROOT / "api" / "openapi.yaml"
 AGENTS = ROOT / "AGENTS.md"
 SKILL = ROOT / ".skills" / "rule-change" / "SKILL.md"
+DOCUMENTS = {
+    "product://prd": ("Product requirements and open questions", ROOT / "docs/product/PRD.md"),
+    "product://owner-decisions": ("Owner decisions", ROOT / "docs/product/owner-decisions.md"),
+    "design://state-map": ("API fields and visible states", ROOT / "design/state-map.md"),
+}
 
 
 def contract_version() -> str:
@@ -70,6 +75,10 @@ def resources() -> list[dict]:
         "description": "api/openapi.yaml — the single source of the request and response shape",
         "mimeType": "application/yaml",
     })
+    for uri, (name, path) in DOCUMENTS.items():
+        if path.is_file():
+            out.append({"uri": uri, "name": name, "description": str(path.relative_to(ROOT)),
+                        "mimeType": "text/markdown"})
     if AGENTS.exists():
         out.append({
             "uri": "agents://AGENTS.md",
@@ -101,6 +110,10 @@ def read_resource(uri: str) -> tuple[str, str]:
         return p.read_text(encoding="utf-8"), "text/markdown"
     if uri == "contract://openapi":
         return CONTRACT.read_text(encoding="utf-8"), "application/yaml"
+    if uri in DOCUMENTS:
+        _, path = DOCUMENTS[uri]
+        if path.is_file():
+            return path.read_text(encoding="utf-8"), "text/markdown"
     if uri == "agents://AGENTS.md" and AGENTS.exists():
         return AGENTS.read_text(encoding="utf-8"), "text/markdown"
     if uri == "skill://rule-change" and SKILL.exists():
@@ -159,7 +172,7 @@ def call_tool(name: str, args: dict) -> str:
         text = str(args.get("issue_text", ""))
         points = ai_context.cited_points(text)
         if not points:
-            return "The text has no §N.M or D-NN references: name a reglament clause."
+            return "No reglament clause cited. For D-NN references read product://owner-decisions."
         return ai_context.reg_excerpt(points)
 
     if name == "check_refs":

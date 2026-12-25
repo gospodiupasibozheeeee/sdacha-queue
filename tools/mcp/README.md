@@ -12,6 +12,10 @@ by number). OpenSpec specs — `spec://windows`, `spec://booking`, `spec://atten
 `contract://openapi`, versioned from `info.version`. The repository rules for agents —
 `agents://AGENTS.md`, and the project skill «how to change a booking rule» — `skill://rule-change`.
 
+Read `product://prd` for scope and open questions (section 7). Check the owner's answers in
+`product://owner-decisions` before using a D-NN reference. `design://state-map` maps API fields
+to what a student or teacher sees.
+
 ## Tools — `tools/call`
 
 `search_reglament` finds a reglament clause or a help article for a question; `tools/support/retrieve.py`

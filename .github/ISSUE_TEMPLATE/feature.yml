@@ -25,6 +25,12 @@ body:
     validations:
       required: true
   - type: textarea
+    id: open_decisions
+    attributes:
+      label: Open decisions
+      description: List questions for the owner. Leave blank or write "None" once they are resolved.
+      placeholder: Can a teacher still book a student while booking is closed?
+  - type: textarea
     id: acceptance
     attributes:
       label: Acceptance criteria

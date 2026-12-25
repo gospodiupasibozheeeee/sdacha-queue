@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Deterministic PR checks — before any AI step, with no model.
 
-1. api/openapi.yaml changed → the same PR must have openspec/changes/<id>/
-   (or the archive openspec/changes/archive/…). The order «spec → contract → code», AGENTS.md.
+1. api/openapi.yaml changed → the same PR must change a spec delta in openspec/changes/
+   (including archived changes). The order «spec → contract → code», AGENTS.md.
 2. The contract version (info.version) is bumped if the contract changed.
 3. Generated code is not edited without a contract change.
 4. An oasdiff report on breaking changes (a ready file is passed via --breaking).
@@ -14,9 +14,13 @@ from __future__ import annotations
 import argparse
 import re
 import subprocess
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+from tools.check_refs import has_delta  # noqa: E402
+
 GENERATED = ("backend/app/generated/", "frontend/src/api/schema.d.ts")
 
 
@@ -38,14 +42,18 @@ def main() -> int:
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
 
-    files = git("diff", "--name-only", f"{a.base}...{a.head}").split()
+    files = git("diff", "--name-only", f"{a.base}...{a.head}").splitlines()
     contract = "api/openapi.yaml" in files
-    spec_change = any(f.startswith("openspec/changes/") for f in files)
+    spec_change = any(
+        re.fullmatch(r"openspec/changes/(?:archive/)?[^/]+/specs/[^/]+/spec\.md", f)
+        and has_delta(git("show", f"{a.head}:{f}"))
+        for f in files
+    )
     generated = [f for f in files if f.startswith(GENERATED)]
     errors, warnings, ok = [], [], []
 
     if contract and not spec_change:
-        errors.append("`api/openapi.yaml` changed, but the PR has no `openspec/changes/<id>/`. "
+        errors.append("`api/openapi.yaml` changed, but the PR has no spec delta in `openspec/changes/`. "
                       "The AGENTS.md order: a spec change first, then the contract.")
     elif contract:
         ok.append("The contract changed together with an OpenSpec change.")

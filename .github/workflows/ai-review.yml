@@ -44,6 +44,15 @@ jobs:
           python3 tools/ai/pr_checks.py --base "origin/${{ github.base_ref }}" --head HEAD \
             --breaking breaking.txt --out pr_checks.md
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Validate OpenSpec
+        run: |
+          set -o pipefail
+          npx -y @fission-ai/openspec@2.2.0 validate --all --strict 2>&1 | tee -a refs.md
+
       - name: Report to the summary
         if: always()
         run: cat pr_checks.md refs.md >> "$GITHUB_STEP_SUMMARY" || true
