@@ -29,7 +29,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          managed='needs-acceptance-criteria needs-reglament-change needs-template ready-for-review'
+          managed='needs-acceptance-criteria needs-reglament-change needs-owner-decision needs-template ready-for-review'
           for l in $managed; do
             gh issue edit "${{ github.event.issue.number }}" --remove-label "$l" 2>/dev/null || true
           done

@@ -20,9 +20,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
+from tools.check_refs import cited  # noqa: E402
 from tools.reglament import active_text  # noqa: E402
-
-SECTION_RE = re.compile(r"§\s?(\d+)(?:\.(\d+))?")
 
 
 def sh(*cmd: str) -> str:
@@ -49,10 +48,7 @@ def reg_points(text: str) -> dict[str, str]:
 
 
 def cited_points(*texts: str) -> list[str]:
-    out = set()
-    for t in texts:
-        for sec, pt in SECTION_RE.findall(t):
-            out.add(f"{sec}.{pt}" if pt else sec)
+    out = cited("\n".join(texts))
     return sorted(out, key=lambda s: [int(x) for x in s.split(".")])
 
 
@@ -80,9 +76,8 @@ def review(base: str, head: str, checks: str | None) -> str:
               ".", ":(exclude)*.lock", ":(exclude)*/generated/*", ":(exclude)*.png",
               ":(exclude)package-lock.json", ":(exclude)*/schema.d.ts")
     log = sh("git", "log", "--format=- %h %s", f"{base}..{head}")
-    specs = sorted({f.split("/")[2] for f in files if f.startswith("openspec/specs/")}
-                   | {p.parent.parent.name for f in files if f.startswith("openspec/changes/")
-                      for p in [Path(f)] if "specs" in p.parts})
+    specs = sorted({p.parent.name for p in map(Path, files)
+                    if p.parts[0] == "openspec" and p.match("specs/*/spec.md")})
     spec_text = ""
     for name in specs:
         p = ROOT / "openspec" / "specs" / name / "spec.md"

@@ -130,3 +130,14 @@ authorisation (D-12), multiple courses, delayed opening of booking.
    D-21: the threshold does not apply, but nobody books a slot that has started (`TOO_LATE`).
 5. ~~Does an active booking whose slot has already started block a new booking for the assignment?~~
    Closed by decision D-19: it does not.
+
+Temporary closure of booking for one published window (pending owner review)
+
+6. May a teacher close and reopen booking in another host's window? May the assistant hosting it
+   do either? Can the window already be running, and what if it is cancelled while booking is closed?
+7. Can a teacher still book a student during closure, including a student with two no-shows (§3.5)?
+8. What happens to existing bookings, cancellation rights and attendance marks during closure?
+9. Which refusal takes priority if the slot is taken, too late or the student has two no-shows?
+   Which request wins if a booking and a closure arrive together?
+10. What counts as a valid reason? Can it be edited, who besides students sees it, and what happens
+    to it on reopening or a repeated close request?

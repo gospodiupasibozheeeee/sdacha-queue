@@ -20,7 +20,9 @@ on its own.
 1. **Issue.** The author files an issue using the `feature`, `bug` or `question` template. Machine:
    `issue-triage` adds labels, checks whether "Given/When/Then" is present and whether the §N.M
    references exist, and adds AI questions to the author (the answer must match a JSON schema).
-   Human: the author answers, the owner removes `needs-*` and takes the task into work.
+   The `Open decisions` field or the phrase `Owner decision required` sets `needs-owner-decision`.
+   After the owner decides, link the answer in the issue and clear the field and the phrase.
+   Editing the issue reruns the checks. The owner decides when to start work.
 2. **Specification.** The developer with an agent writes `openspec/changes/<id>/` — proposal, tasks
    and a spec delta. Machine: `openspec validate --strict`, `check_refs`. The reviewer approves it
    in the PR.

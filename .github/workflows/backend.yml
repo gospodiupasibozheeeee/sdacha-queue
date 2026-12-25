@@ -3,9 +3,9 @@ name: backend
 on:
   push:
     branches: [main]
-    paths: ["backend/**", "api/**", "openspec/**", "docs/reglament/**", "tools/check_refs.py", ".github/workflows/backend.yml"]
+    paths: ["backend/**", "api/**", "openspec/**", "docs/reglament/**", "tools/check_refs.py", "tools/ai/*.py", "tools/mcp/*.py", ".github/workflows/backend.yml"]
   pull_request:
-    paths: ["backend/**", "api/**", "openspec/**", "docs/reglament/**", "tools/check_refs.py", ".github/workflows/backend.yml"]
+    paths: ["backend/**", "api/**", "openspec/**", "docs/reglament/**", "tools/check_refs.py", "tools/ai/*.py", "tools/mcp/*.py", ".github/workflows/backend.yml"]
   workflow_dispatch:
 
 permissions:

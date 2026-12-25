@@ -44,19 +44,24 @@ Run the app:
 2. Behaviour — `openspec/specs/`. A change lives in `openspec/changes/<id>/`: proposal, tasks, spec
    delta. Every requirement references a reglament clause `§N.M` or an owner decision `D-NN` from
    `docs/product/owner-decisions.md`.
-3. API shape — `api/openapi.yaml`, the single source for both backend and frontend. Error codes are
+3. Visible states — `design/state-map.md`. Check the student and teacher screens against the
+   same example. A slot can be unavailable even when its window is open.
+4. API shape — `api/openapi.yaml`, the single source for both backend and frontend. Error codes are
    the `ErrorCode` schema.
 
-Changing behaviour: spec change first, then the contract, then the code. If sources disagree, do not
-pick one yourself — stop and describe the discrepancy in the issue or PR.
+Before changing behaviour, check section 7 of `docs/product/PRD.md` and the owner's decisions.
+If a rule is missing or sources disagree, list the questions under `Open decisions` in the
+issue and wait for the owner. A `ready-for-review` label alone does not settle a product question.
+Once the rule is agreed, update the spec, the affected states and the contract before coding.
 
 ## Rules
 
 - Do not change API response shapes without updating `api/openapi.yaml` in the same PR.
 - Do not hand-edit generated files (`backend/app/generated/`, `frontend/src/api/schema.d.ts`) —
   regenerate them.
-- A task that changes a booking, cancellation or attendance rule: read `.skills/rule-change/SKILL.md`
-  first.
+- Read `.skills/rule-change/SKILL.md` first for changes to window availability, booking,
+  cancellation or attendance. Clause §2.5 covers cancellation only. Ask the owner about
+  temporary closure.
 - Only the server owns time: UTC, no rounding. The UI does not compute bookability or cancellability
   — it reads `Slot.bookable` and `Booking.cancellable` from the response.
 - Everything in the repository is in English: code, identifiers, docs, UI copy, `message`

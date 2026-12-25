@@ -10,6 +10,7 @@ Rules:
   section with at least one «Given … When … Then …» scenario;
 * a feature references a reglament clause (§N.M) or explicitly says «requires a reglament change»;
 * §N.M references are checked against the edition in force;
+* an open question for the owner keeps a feature out of ready-for-review;
 * a bug must have Steps and Expected / Actual sections.
 """
 from __future__ import annotations
@@ -27,6 +28,17 @@ from tools.reglament import active_text, points as reg_points  # noqa: E402
 
 def points() -> set[str]:
     return {p for p in reg_points(active_text()[1]) if "." in p}
+
+
+def needs_owner_decision(body: str) -> bool:
+    if re.search(r"(?<!no )\bowner decision required\b", body, re.I):
+        return True
+    empty = {"", "none", "none.", "_no response_"}
+    for section in re.split(r"^###[ \t]+", body, flags=re.M)[1:]:
+        title, _, answer = section.partition("\n")
+        if title.strip().lower() == "open decisions" and answer.strip().lower() not in empty:
+            return True
+    return False
 
 
 def main() -> None:
@@ -71,6 +83,9 @@ def main() -> None:
             notes.append("No reference to a reglament clause and no «requires a reglament change» mark.")
         if proposes_change:
             add.add("needs-reglament-change")
+        if needs_owner_decision(body):
+            notes.append("Ask the owner to resolve the open questions and update the issue.")
+            add.add("needs-owner-decision")
     elif kind == "bug":
         add.add("bug")
         for section in ("Steps", "Expected", "Actual"):
